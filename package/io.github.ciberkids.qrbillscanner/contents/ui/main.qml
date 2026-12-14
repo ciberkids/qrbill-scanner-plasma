@@ -15,6 +15,10 @@
  * talks to Bluetooth itself. The service stops by itself after a few minutes
  * without a scanner, because its connection attempts can break the audio of
  * Bluetooth headset calls that start meanwhile.
+ *
+ * The widget alone (e.g. from the KDE Store) is not enough: without the qrbill-spp
+ * unit it shows "Setup needed" and links to the install steps at
+ * https://github.com/ciberkids/qrbill-scanner-plasma.
  */
 import QtQuick
 import QtQuick.Layouts
@@ -30,10 +34,12 @@ PlasmoidItem {
     id: root
 
     readonly property string unit: "qrbill-spp.service"
-    readonly property string probeCmd: "systemctl --user show -p ActiveState -p MainPID " + unit
+    readonly property string probeCmd: "systemctl --user show -p LoadState -p ActiveState -p MainPID " + unit
         + " 2>/dev/null; echo ---; cat \"$XDG_RUNTIME_DIR/qrbill-spp.status\" 2>/dev/null"
     readonly property string iconName: "view-barcode-qr"
+    readonly property string installUrl: "https://github.com/ciberkids/qrbill-scanner-plasma#install--update--remove"
 
+    property string loadState: ""        // systemd LoadState: "not-found" = service not installed
     property string activeState: ""      // systemd ActiveState
     property int mainPid: 0
     property var st: ({})                // the service's status file
@@ -43,8 +49,10 @@ PlasmoidItem {
     property real nowMs: Date.now()
 
     readonly property bool unitRunning: ["active", "activating", "reloading"].indexOf(activeState) >= 0
-    // connected | waiting | starting | stopping | stopped | failed
+    readonly property bool missing: loadState === "not-found"
+    // missing | connected | waiting | starting | stopping | stopped | failed
     readonly property string mode: {
+        if (missing) return "missing";
         if (op === "start") return "starting";
         if (op === "stop" || activeState === "deactivating") return "stopping";
         if (unitRunning) {
@@ -58,9 +66,11 @@ PlasmoidItem {
         waiting: Kirigami.Theme.neutralTextColor,
         starting: Kirigami.Theme.neutralTextColor,
         stopping: Kirigami.Theme.neutralTextColor,
-        failed: Kirigami.Theme.negativeTextColor
+        failed: Kirigami.Theme.negativeTextColor,
+        missing: Kirigami.Theme.negativeTextColor
     })[mode] || "transparent"
     readonly property var rows: buildRows(nowMs)
+    onModeChanged: console.warn("qrbill: mode " + mode)
 
     Plasmoid.icon: iconName
     Plasmoid.status: (mode === "stopped" && !root.expanded) ? PlasmaCore.Types.PassiveStatus
@@ -74,12 +84,13 @@ PlasmoidItem {
 
     // ------------------------------------------------------------- helpers
     function stateLabel() {
-        return ({ connected: "Connected", waiting: "Waiting for the scanner", starting: "Starting…",
+        return ({ missing: "Setup needed", connected: "Connected", waiting: "Waiting for the scanner", starting: "Starting…",
                   stopping: "Stopping…", stopped: "Stopped", failed: "Failed" })[mode];
     }
 
     function subtitle() {
         switch (mode) {
+        case "missing": return "The qrbill-spp service is not installed. This widget only starts and stops it.";
         case "connected": return "Scans go straight to the clipboard: paste with Ctrl+V";
         case "waiting": return "Switch the scanner on (SPP mode)" + (st.give_up_at ? " · stops by itself in " + timeLeft() : "");
         case "failed": return "The service failed — see Show log";
@@ -110,7 +121,7 @@ PlasmoidItem {
             r.push(["Last scan", hms(ls.at) + " — " + ls.summary + what]);
         }
         if (st.mac) r.push(["Scanner", st.mac + (st.channel ? ", RFCOMM channel " + st.channel : "")]);
-        r.push(["Service", unit.replace(".service", "") + " " + (activeState || "unknown")]);
+        r.push(["Service", unit.replace(".service", "") + " " + (missing ? "not installed" : (activeState || "unknown"))]);
         return r;
     }
 
@@ -127,7 +138,8 @@ PlasmoidItem {
                 const i = line.indexOf("=");
                 if (i < 0) continue;
                 const k = line.slice(0, i), v = line.slice(i + 1).trim();
-                if (k === "ActiveState") activeState = v;
+                if (k === "LoadState") loadState = v;
+                else if (k === "ActiveState") activeState = v;
                 else if (k === "MainPID") mainPid = parseInt(v) || 0;
             }
             let s = {};
@@ -159,7 +171,7 @@ PlasmoidItem {
         });
     }
 
-    function toggle() { if (unitRunning) stopService(); else startService(); }
+    function toggle() { if (missing) return; if (unitRunning) stopService(); else startService(); }
 
     function showLog() {
         exec.run("konsole --hold -e journalctl --user -u " + unit + " -n 50 -f >/dev/null 2>&1 &", null);
@@ -169,8 +181,14 @@ PlasmoidItem {
         PlasmaCore.Action {
             text: "Start scanner"
             icon.name: "media-playback-start"
-            visible: root.op === "" && !root.unitRunning
+            visible: root.op === "" && !root.unitRunning && !root.missing
             onTriggered: root.startService()
+        },
+        PlasmaCore.Action {
+            text: "Open install instructions"
+            icon.name: "help-contents"
+            visible: root.missing
+            onTriggered: Qt.openUrlExternally(root.installUrl)
         },
         PlasmaCore.Action {
             text: "Stop scanner"
@@ -347,6 +365,16 @@ PlasmoidItem {
             }
 
             PlasmaComponents3.Button {
+                text: "Open install instructions"
+                icon.name: "help-contents"
+                visible: root.missing
+                onClicked: Qt.openUrlExternally(root.installUrl)
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: Kirigami.Units.smallSpacing
+            }
+
+            PlasmaComponents3.Button {
+                visible: !root.missing
                 text: root.unitRunning ? "Stop scanner" : "Start scanner"
                 icon.name: root.unitRunning ? "media-playback-stop" : "media-playback-start"
                 enabled: root.op === ""

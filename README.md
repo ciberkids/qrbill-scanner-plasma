@@ -51,6 +51,16 @@ To go back to normal keyboard mode, scan "Bluetooth HID Pairing Mode".
 Files installed: `~/.local/bin/qrbill-spp`, `~/.config/systemd/user/qrbill-spp.service`, the
 widget under `~/.local/share/plasma/plasmoids/` and the app-menu entry. The unit is not enabled.
 
+Version 1.1 renamed the widget id from `org.local.qrbillscanner` to
+`io.github.ciberkids.qrbillscanner`. `install.sh` moves the tray entry to the new id and removes
+the old widget and menu entry.
+
+### Widget from the KDE Store
+The widget alone, from Plasma's **Get New Widgets**, only starts and stops the service. Without
+the service it shows **Setup needed** with a link here: run `./install.sh --service`, which keeps
+the installed widget. To build the `.plasmoid` file that the store gets: `./build-plasmoid.sh`
+(writes `dist/`).
+
 ## Use
 - **Start:** the app-menu entry "QR-bill Scanner", or the icon in the tray's ^ area.
 - **Tray icon while running:**
@@ -74,4 +84,7 @@ The service writes its state as JSON to `$XDG_RUNTIME_DIR/qrbill-spp.status`. Th
 ## Developing the widget
 After changing the QML, re-run `./install.sh --restart-plasma`: Plasma keeps the old QML cached
 until plasmashell restarts. Fedora hides QML warnings. To see them, test with:
-`QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES='qml=true;js=true;default=true' QT_QPA_PLATFORM=offscreen plasmawindowed org.local.qrbillscanner`.
+`QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES='qml=true;js=true;default=true' QT_QPA_PLATFORM=offscreen plasmawindowed io.github.ciberkids.qrbillscanner`.
+
+## License
+GPL-2.0-or-later, see [LICENSE](LICENSE).

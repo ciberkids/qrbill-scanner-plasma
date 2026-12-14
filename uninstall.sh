@@ -5,7 +5,8 @@
 #   ./uninstall.sh --service  also stop the service and remove its script and unit
 #                             (the scanner address in ~/.config/qrbill-spp/env is kept)
 set -eu
-PLUGIN=org.local.qrbillscanner
+PLUGIN=io.github.ciberkids.qrbillscanner
+LEGACY=org.local.qrbillscanner    # the widget id before 1.1
 APPDIR=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
 UNIT=qrbill-spp.service
@@ -19,11 +20,13 @@ for a in "$@"; do
     esac
 done
 
-rm -f "$APPDIR/$PLUGIN.desktop" && echo "==> removed $APPDIR/$PLUGIN.desktop"
+rm -f "$APPDIR/$PLUGIN.desktop" "$APPDIR/$LEGACY.desktop" && echo "==> removed $APPDIR/$PLUGIN.desktop"
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 >/dev/null 2>&1 || true
-if kpackagetool6 -t Plasma/Applet -s "$PLUGIN" >/dev/null 2>&1; then
-    kpackagetool6 -t Plasma/Applet -r "$PLUGIN" >/dev/null && echo "==> removed the Plasma widget $PLUGIN"
-fi
+for p in "$PLUGIN" "$LEGACY"; do
+    if kpackagetool6 -t Plasma/Applet -s "$p" >/dev/null 2>&1; then
+        kpackagetool6 -t Plasma/Applet -r "$p" >/dev/null && echo "==> removed the Plasma widget $p"
+    fi
+done
 
 if [ "$service" = 1 ]; then
     systemctl --user stop "$UNIT" 2>/dev/null || true

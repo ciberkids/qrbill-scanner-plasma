@@ -1,0 +1,23 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "ciberkids"
+            }
+        ],
+        "BugReportUrl": "https://github.com/ciberkids/qrbill-scanner-plasma/issues",
+        "Category": "System Information",
+        "Description": "Start and stop an on-demand bridge that copies Swiss QR-bill scans from an Eyoyo EY-017P (Bluetooth SPP) to the clipboard. Needs the qrbill-spp service from the project page.",
+        "EnabledByDefault": true,
+        "Icon": "view-barcode-qr",
+        "Id": "io.github.ciberkids.qrbillscanner",
+        "License": "GPL-2.0-or-later",
+        "Name": "QR-bill Scanner",
+        "Version": "1.1",
+        "Website": "https://github.com/ciberkids/qrbill-scanner-plasma"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}

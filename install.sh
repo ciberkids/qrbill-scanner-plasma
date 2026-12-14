@@ -14,7 +14,8 @@
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
-PLUGIN=org.local.qrbillscanner
+PLUGIN=io.github.ciberkids.qrbillscanner
+LEGACY=org.local.qrbillscanner    # the widget id before 1.1; install.sh migrates from it
 APPDIR=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
 BINDIR=$HOME/.local/bin
@@ -73,6 +74,10 @@ esac
 mkdir -p "$APPDIR"
 install -m 644 "$here/share/applications/$PLUGIN.desktop" "$APPDIR/$PLUGIN.desktop"
 say "installed app-menu entry $APPDIR/$PLUGIN.desktop"
+if [ -e "$APPDIR/$LEGACY.desktop" ]; then
+    rm -f "$APPDIR/$LEGACY.desktop"
+    say "removed the old app-menu entry $APPDIR/$LEGACY.desktop"
+fi
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 >/dev/null 2>&1 || true
 
 restart_needed=0
@@ -86,12 +91,16 @@ else
     say "installed the Plasma widget $PLUGIN"
 fi
 
-# Enable it in every system tray (extraItems + knownItems), like Configure System Tray → Entries.
+# Enable it in every system tray (extraItems + knownItems), like Configure System Tray → Entries,
+# and swap the legacy id for the new one in all four lists, so a widget set to "Always shown"
+# or "Hidden" keeps that choice. Through plasmashell, because it overwrites hand edits.
 script='var n=0; var ps=panels(); for (var i=0;i<ps.length;i++){ var ws=ps[i].widgets("org.kde.plasma.systemtray");
   for (var j=0;j<ws.length;j++){ var w=ws[j]; w.currentConfigGroup=["General"];
-    var keys=["extraItems","knownItems"]; for (var k=0;k<keys.length;k++){ var v=w.readConfig(keys[k],[]);
-      if (typeof v==="string") v=v?v.split(","):[]; if (v.indexOf("'$PLUGIN'")<0){ v.push("'$PLUGIN'"); n++; }
-      w.writeConfig(keys[k],v); } w.reloadConfig(); } } print(n);'
+    var keys=["extraItems","knownItems","shownItems","hiddenItems"]; for (var k=0;k<keys.length;k++){ var v=w.readConfig(keys[k],[]);
+      if (typeof v==="string") v=v?v.split(","):[]; var out=[];
+      for (var x=0;x<v.length;x++){ var e=(v[x]==="'$LEGACY'")?"'$PLUGIN'":v[x]; if (out.indexOf(e)<0) out.push(e); }
+      if (k<2 && out.indexOf("'$PLUGIN'")<0) out.push("'$PLUGIN'");
+      if (out.join(",")!==v.join(",")){ w.writeConfig(keys[k],out); n++; } } w.reloadConfig(); } } print(n);'
 added=$(busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$script" 2>/dev/null |
         sed -E 's/^s "?([0-9]*)"?$/\1/') || added=""
 case "$added" in
@@ -99,6 +108,11 @@ case "$added" in
     0) say "already enabled in the system tray" ;;
     *) say "enabled in the system tray"; restart_needed=1 ;;
 esac
+# Upgrade from a version before 1.1: the tray now lists the new id, so the old widget can go.
+if kpackagetool6 -t Plasma/Applet -s "$LEGACY" >/dev/null 2>&1; then
+    kpackagetool6 -t Plasma/Applet -r "$LEGACY" >/dev/null && say "removed the old widget $LEGACY"
+    restart_needed=1
+fi
 
 if [ "$restart" = 1 ]; then
     say "restarting plasmashell"
