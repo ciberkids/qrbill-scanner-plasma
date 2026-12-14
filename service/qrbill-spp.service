@@ -1,0 +1,23 @@
+[Unit]
+Description=QR-bill scanner (Eyoyo EY-017P, Bluetooth SPP) to clipboard
+Documentation=https://github.com/ciberkids/qrbill-scanner-plasma
+# Needs the desktop session: wl-copy (Wayland clipboard) and notify-send.
+PartOf=graphical-session.target
+After=graphical-session.target bluetooth.target
+
+[Service]
+# Optional QRBILL_SPP_MAC=AA:BB:CC:DD:EE:FF (install.sh --mac writes it). Without it
+# the script uses the one paired SPP device named "EY-0…".
+EnvironmentFile=-%E/qrbill-spp/env
+ExecStart=/usr/bin/python3 %h/.local/bin/qrbill-spp
+Restart=on-failure
+RestartSec=10
+# Exit 2 = setup problem (no scanner configured or found): a restart would not help.
+RestartPreventExitStatus=2
+
+# ON DEMAND: keep this unit DISABLED. Start/stop it from the "QR-bill Scanner" tray
+# widget or app-menu entry. While the scanner is off, its connection attempts can
+# silence Bluetooth headset calls (see the script's docstring). The script exits 0 by
+# itself after --give-up minutes, so Restart=on-failure does not revive it.
+[Install]
+WantedBy=graphical-session.target
