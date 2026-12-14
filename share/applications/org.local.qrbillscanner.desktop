@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=QR-bill Scanner
+GenericName=Start the QR-bill scanner
+Comment=Receive Eyoyo QR-bill scans over Bluetooth and copy them to the clipboard
+Icon=view-barcode-qr
+Exec=systemctl --user start qrbill-spp.service
+Terminal=false
+Categories=Utility;
+Keywords=qr;bill;scanner;eyoyo;ubs;clipboard;
+Actions=stop;
+
+[Desktop Action stop]
+Name=Stop the QR-bill scanner
+Icon=media-playback-stop
+Exec=systemctl --user stop qrbill-spp.service
